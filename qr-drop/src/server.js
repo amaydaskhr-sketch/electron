@@ -92,11 +92,18 @@ x.onerror=()=>{m.className='err';m.textContent='Cannot reach the PC. Same Wi-Fi?
 /**
  * @param {{dir:string, onFile:(info:object)=>void, appName?:string}} opts
  */
-function createServer({ dir, onFile, appName = 'QR Drop' }) {
-  const token = crypto.randomBytes(12).toString('hex');
+function createServer({ dir, onFile, appName = 'QR Drop', maxStoreBytes = 2 * 1024 * 1024 * 1024 }) {
+  let token = crypto.randomBytes(16).toString('hex');
   fs.mkdirSync(dir, { recursive: true });
-  const base = `/u/${token}`;
   const page = uploadPage(appName);
+  const hits = new Map(); // ip -> { n, reset }
+  const limited = (key, max) => {
+    const now = Date.now(); let h = hits.get(key);
+    if (!h || h.reset < now) { h = { n: 0, reset: now + 60000 }; hits.set(key, h); }
+    if (hits.size > 5000) for (const [k, v] of hits) if (v.reset < now) hits.delete(k);
+    return ++h.n > max;
+  };
+  const storeSize = () => { let t = 0; for (const n of fs.readdirSync(dir)) { try { if (!n.startsWith('.') && n !== 'index.json') t += fs.statSync(path.join(dir, n)).size; } catch (_) {} } return t; };
 
   const server = http.createServer((req, res) => {
     const send = (code, body, type = 'text/plain; charset=utf-8') => {
@@ -105,11 +112,19 @@ function createServer({ dir, onFile, appName = 'QR Drop' }) {
         'Referrer-Policy': 'no-referrer' });
       res.end(body);
     };
-    if (!isPrivate(req.socket.remoteAddress)) return send(403, 'Forbidden');
+    const base = `/u/${token}`;
+    const remote = req.socket.remoteAddress;
+    if (!isPrivate(remote)) return send(403, 'Forbidden');
+    // Requests relayed by a local tunnel (cloudflared) arrive from loopback: use the real client IP for rate limiting.
+    const viaLocal = /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(remote);
+    const ip = String((viaLocal && req.headers['cf-connecting-ip']) || remote).slice(0, 64);
+    if (limited('all:' + ip, 120)) return send(429, 'Too many requests');
     const url = (req.url || '').split('?')[0];
 
     if (req.method === 'GET' && (url === base || url === base + '/')) return send(200, page, 'text/html; charset=utf-8');
     if (req.method === 'POST' && url === base + '/upload') {
+      if (limited('up:' + ip, 30)) return send(429, JSON.stringify({ error: 'Too many uploads, wait a minute' }), 'application/json');
+      if (storeSize() > maxStoreBytes) return send(507, JSON.stringify({ error: 'The PC is out of space for new files' }), 'application/json');
       let bb;
       try {
         bb = Busboy({ headers: req.headers, limits: { fileSize: MAX_FILE_BYTES, files: MAX_FILES, fields: 0 } });
@@ -154,11 +169,13 @@ function createServer({ dir, onFile, appName = 'QR Drop' }) {
   });
 
   return {
-    token,
+    get token() { return token; },
+    /** Invalidate every previously shared link/QR code. */
+    rotate() { token = crypto.randomBytes(16).toString('hex'); return token; },
     async start(port = 0) {
       await new Promise((ok, bad) => { server.once('error', bad); server.listen(port, '0.0.0.0', ok); });
       const p = server.address().port;
-      const url = `http://${lanAddress()}:${p}${base}`;
+      const url = `http://${lanAddress()}:${p}/u/${token}`;
       return { port: p, url };
     },
     stop: () => new Promise((ok) => server.close(ok)),

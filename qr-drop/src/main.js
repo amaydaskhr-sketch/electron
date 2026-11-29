@@ -6,8 +6,9 @@ const path = require('path');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { createServer } = require('./server');
+const { startTunnel } = require('./tunnel');
 
-let win; let srv; let info;
+let win; let srv; let info; let lanUrl; let tunnel = null;
 const dir = () => path.join(app.getPath('userData'), 'received');
 const indexFile = () => path.join(dir(), 'index.json');
 
@@ -33,9 +34,37 @@ async function startServer() {
       }
     },
   });
-  const { url } = await srv.start(0);
+  const started = await srv.start(0);
+  lanUrl = started.url; srv.port = started.port;
+  await setInfo(lanUrl, false);
+}
+
+async function setInfo(url, online, extra = {}) {
   const qr = await QRCode.toDataURL(url, { margin: 1, width: 360, errorCorrectionLevel: 'M' });
-  info = { url, qr, dir: dir() };
+  info = { url, qr, dir: dir(), online, ...extra };
+  if (win && !win.isDestroyed()) win.webContents.send('info:update', info);
+  return info;
+}
+
+async function goOffline(extra) {
+  if (tunnel) { const t = tunnel; tunnel = null; t.stop(); }
+  srv.rotate(); // old public links stop working immediately
+  const u = new URL(lanUrl); lanUrl = `${u.protocol}//${u.host}/u/${srv.token}`;
+  return setInfo(lanUrl, false, extra);
+}
+
+async function goOnline() {
+  if (tunnel) return info;
+  srv.rotate(); // a fresh secret link for the public URL; the old LAN QR dies
+  const u = new URL(lanUrl); lanUrl = `${u.protocol}//${u.host}/u/${srv.token}`;
+  try {
+    const t = await startTunnel(srv.port, { onExit: () => { if (tunnel === t) goOffline({ error: 'The tunnel closed unexpectedly. Online mode is off.' }).catch(() => {}); } });
+    tunnel = t;
+    return await setInfo(`${t.url}/u/${srv.token}`, true, { lan: lanUrl });
+  } catch (e) {
+    await setInfo(lanUrl, false);
+    return { ...info, error: e.code === 'ENOTFOUND' ? 'not-installed' : e.message };
+  }
 }
 
 function createWindow() {
@@ -50,6 +79,7 @@ function createWindow() {
 
 function ipc() {
   ipcMain.handle('app:info', () => info);
+  ipcMain.handle('online:set', (_e, on) => (on ? goOnline() : goOffline()));
   ipcMain.handle('files:list', () => readIndex().map(publicRec));
   ipcMain.handle('file:read', (_e, id) => {
     const r = find(id); if (!r) throw new Error('Not found');
@@ -102,5 +132,6 @@ else {
     createWindow();
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
   });
-  app.on('window-all-closed', () => { if (srv) srv.stop(); app.quit(); });
+  app.on('window-all-closed', () => { if (tunnel) tunnel.stop(); if (srv) srv.stop(); app.quit(); });
+app.on('before-quit', () => { if (tunnel) tunnel.stop(); });
 }

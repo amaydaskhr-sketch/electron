@@ -25,6 +25,14 @@ npm run dist       # build installer (Windows .exe / macOS .dmg / Linux AppImage
 - Upload page only; the editor is not reachable from the network. Renderer is sandboxed with a strict CSP.
 - The token changes every launch, so old QR codes stop working.
 
+## Online mode (any network, free)
+Toggle **Online mode** in the sidebar. The app opens a free [Cloudflare Quick Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/) (no account) and the QR code switches to a public `https://….trycloudflare.com` link. Files still go straight to your PC, never to a cloud store.
+- One-time install of `cloudflared`: Windows `winget install Cloudflare.cloudflared`, macOS `brew install cloudflared`, Linux see Cloudflare's download page. (The app deliberately does not download binaries for you.)
+- Turning Online mode on or off **rotates the secret link**, so previously shared QR codes stop working.
+- Public mode adds rate limits (120 requests/min, 30 uploads/min per visitor) and a 2 GB storage cap.
+- The link changes every time; your PC must stay on and the app open. Quick Tunnels have no uptime guarantee, so it suits occasional use. For a permanent address you would need a free Cloudflare account and your own domain.
+- Turn it off when you are not expecting files.
+
 ## Limits
-- Same Wi‑Fi required (not over the internet). Windows Firewall may ask to allow access on first run: allow *Private networks*.
+- Without Online mode, phone and PC must share a Wi‑Fi network. Windows Firewall may ask to allow access on first run: allow *Private networks*.
 - No automatic background removal for passport photos; use a plain wall and the background colour option.

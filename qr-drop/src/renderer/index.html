@@ -12,8 +12,18 @@
   <div class="brand"><span class="logo">⬇</span> QR Drop</div>
   <section class="qrcard">
     <img id="qr" alt="QR code" width="180" height="180">
-    <p class="hint">Scan with your phone camera.<br>Phone and PC must be on the same Wi‑Fi.</p>
+    <p class="hint">Scan with your phone camera.<br><span id="hintNet">Phone and PC must be on the same Wi‑Fi.</span></p>
     <div class="url"><code id="url">starting…</code><button id="copy" class="mini" title="Copy link">Copy</button></div>
+  </section>
+  <section class="online">
+    <label class="switch"><input type="checkbox" id="online"><span>🌐 Online mode</span></label>
+    <p class="muted small" id="onlineState">Off · works on the same Wi‑Fi only.</p>
+    <div id="onlineHelp" hidden>
+      <p class="small">Online mode uses a free Cloudflare tunnel. Install <b>cloudflared</b> once, then switch it on again:</p>
+      <code>Windows: winget install Cloudflare.cloudflared</code>
+      <code>macOS: brew install cloudflared</code>
+      <code>Linux: see developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads</code>
+    </div>
   </section>
   <div class="listhead"><b>Received</b><button id="folder" class="mini">Open folder</button></div>
   <ul id="files"></ul>

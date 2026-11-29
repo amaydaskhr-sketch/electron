@@ -1,6 +1,8 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
+  setOnline: (on) => ipcRenderer.invoke('online:set', !!on),
+  onInfo: (cb) => ipcRenderer.on('info:update', (_e, i) => cb(i)),
   info: () => ipcRenderer.invoke('app:info'),
   list: () => ipcRenderer.invoke('files:list'),
   read: (id) => ipcRenderer.invoke('file:read', id),

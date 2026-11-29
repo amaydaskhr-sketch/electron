@@ -392,9 +392,25 @@ function renderList() {
   }
 }
 
+let curUrl = '';
+function showInfo(info) {
+  curUrl = info.url; $('qr').src = info.qr; $('url').textContent = info.url; $('url').title = info.url;
+  $('online').checked = !!info.online; $('online').disabled = false;
+  document.querySelector('.qrcard').classList.toggle('on', !!info.online); document.querySelector('.url').classList.toggle('on', !!info.online);
+  $('onlineState').textContent = info.online ? 'On · anyone with this QR can send files, from any network. Turn off when done.' : 'Off · works on the same Wi‑Fi only.';
+  $('hintNet').textContent = info.online ? 'Works from any network (Wi‑Fi or mobile data).' : 'Phone and PC must be on the same Wi‑Fi.';
+  $('onlineHelp').hidden = true;
+  if (info.error && info.error !== 'not-installed') toast(info.error);
+}
+$('online').onchange = async () => {
+  const want = $('online').checked; $('online').disabled = true; $('onlineState').textContent = want ? 'Connecting…' : 'Turning off…';
+  const i = await api.setOnline(want); showInfo(i);
+  if (i.error === 'not-installed') { $('onlineHelp').hidden = false; $('onlineState').textContent = 'cloudflared is not installed.'; }
+  else if (i.error) toast('Online mode failed: ' + i.error);
+};
 async function init() {
-  const info = await api.info(); $('qr').src = info.qr; $('url').textContent = info.url; $('url').title = info.url;
-  $('copy').onclick = async () => { try { await navigator.clipboard.writeText(info.url); toast('Link copied'); } catch (_) { toast(info.url); } };
+  const info = await api.info(); showInfo(info); api.onInfo(showInfo);
+  $('copy').onclick = async () => { try { await navigator.clipboard.writeText(curUrl); toast('Link copied'); } catch (_) { toast(curUrl); } };
   $('folder').onclick = () => api.openFolder();
   state.files = await api.list(); renderList();
   api.onReceived((rec) => { rec.fresh = true; state.files.unshift(rec); renderList(); toast(`Received ${rec.name}`); if (!state.doc && !openSeq) openFile(rec); });
