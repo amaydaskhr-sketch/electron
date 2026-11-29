@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QR Drop</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="side">
+  <div class="brand"><span class="logo">⬇</span> QR Drop</div>
+  <section class="qrcard">
+    <img id="qr" alt="QR code" width="180" height="180">
+    <p class="hint">Scan with your phone camera.<br>Phone and PC must be on the same Wi‑Fi.</p>
+    <div class="url"><code id="url">starting…</code><button id="copy" class="mini" title="Copy link">Copy</button></div>
+  </section>
+  <div class="listhead"><b>Received</b><button id="folder" class="mini">Open folder</button></div>
+  <ul id="files"></ul>
+  <p id="empty" class="muted">Nothing yet. Scan the QR code and send a file.</p>
+</aside>
+
+<main id="main">
+  <header id="bar">
+    <div id="title" class="muted">Select a file</div>
+    <div class="spacer"></div>
+    <button id="undo" disabled>↶ Undo</button>
+    <button id="reset" disabled>Reset</button>
+    <button id="saveJpg" disabled>Save image</button>
+    <button id="savePdf" disabled>Save PDF</button>
+    <button id="printPage" class="primary" disabled>🖨 Print page</button>
+    <button id="printAll" disabled>Print all</button>
+  </header>
+  <div id="stage">
+    <div id="placeholder" class="muted">Files you receive appear here for editing.</div>
+    <div id="frame" hidden>
+      <canvas id="view"></canvas>
+      <div id="crop" hidden>
+        <div class="guide" id="guide" hidden></div>
+        <i class="h nw" data-h="nw"></i><i class="h ne" data-h="ne"></i><i class="h sw" data-h="sw"></i><i class="h se" data-h="se"></i>
+      </div>
+    </div>
+  </div>
+  <div id="strip"></div>
+  <div id="busy" hidden>Loading…</div>
+</main>
+
+<aside id="tools">
+  <nav id="tabs">
+    <button data-tab="enhance" class="on">Enhance</button>
+    <button data-tab="crop">Crop</button>
+    <button data-tab="passport">Passport</button>
+  </nav>
+
+  <section id="tab-enhance" class="tab">
+    <div class="row2"><button id="auto" class="primary">✨ Auto enhance</button><button id="docmode">📄 Document</button></div>
+    <label>Brightness <output data-for="brightness"></output><input type="range" id="brightness" min="50" max="150" value="100"></label>
+    <label>Contrast <output data-for="contrast"></output><input type="range" id="contrast" min="50" max="200" value="100"></label>
+    <label>Saturation <output data-for="saturation"></output><input type="range" id="saturation" min="0" max="200" value="100"></label>
+    <label>Sharpen <output data-for="sharpen"></output><input type="range" id="sharpen" min="0" max="100" value="0"></label>
+    <label class="check"><input type="checkbox" id="gray"> Black &amp; white</label>
+    <div class="row2"><button id="rotL">⟲ Rotate left</button><button id="rotR">⟳ Rotate right</button></div>
+    <div class="row2"><button id="flipH">⇋ Flip</button><button id="resetAdj">Reset adjustments</button></div>
+  </section>
+
+  <section id="tab-crop" class="tab" hidden>
+    <label>Aspect ratio
+      <select id="cropAspect">
+        <option value="0">Free</option><option value="1">1 : 1</option><option value="1.3333">4 : 3</option>
+        <option value="1.5">3 : 2</option><option value="0.7071">A4 portrait</option>
+      </select>
+    </label>
+    <button id="cropApply" class="primary">Apply crop</button>
+    <p class="muted">Drag the box or its corners on the image.</p>
+  </section>
+
+  <section id="tab-passport" class="tab" hidden>
+    <label>Photo size
+      <select id="ppSize">
+        <option value="35x45">35 × 45 mm (India, UK, EU)</option>
+        <option value="51x51">51 × 51 mm / 2×2 in (US, India visa)</option>
+        <option value="33x48">33 × 48 mm (China)</option>
+        <option value="40x50">40 × 50 mm</option>
+        <option value="25x35">25 × 35 mm (small)</option>
+      </select>
+    </label>
+    <label>Paper
+      <select id="ppPaper">
+        <option value="152.4x101.6">4 × 6 in photo</option>
+        <option value="177.8x127">5 × 7 in photo</option>
+        <option value="210x297">A4</option>
+        <option value="215.9x279.4">Letter</option>
+      </select>
+    </label>
+    <label>Copies <small class="muted">(0 = fill sheet)</small><input type="number" id="ppCopies" min="0" max="60" value="0"></label>
+    <label>Background <input type="color" id="ppBg" value="#ffffff"></label>
+    <label class="check"><input type="checkbox" id="ppCut" checked> Thin cut lines</label>
+    <p class="muted" id="ppInfo"></p>
+    <canvas id="sheet"></canvas>
+    <div class="row2"><button id="ppPrint" class="primary">🖨 Print sheet</button><button id="ppSave">Save JPG</button></div>
+    <p class="muted small">Position the box over the face (head about 70–80% of the height). Print at 100% / actual size.</p>
+  </section>
+</aside>
+
+<div id="toast" hidden></div>
+<script src="../../node_modules/pdfjs-dist/build/pdf.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

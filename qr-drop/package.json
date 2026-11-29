@@ -1,0 +1,29 @@
+{
+  "name": "qr-drop",
+  "version": "1.0.0",
+  "description": "Scan a QR code, upload PDFs/images from your phone straight to your PC. Edit, enhance, make passport photos and print.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/server.test.js",
+    "dist": "electron-builder"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "busboy": "^1.6.0",
+    "pdfjs-dist": "3.11.174",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "electron": "^38.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.qrdrop.app",
+    "productName": "QR Drop",
+    "files": ["src/**/*", "node_modules/pdfjs-dist/build/**/*", "package.json"],
+    "win": { "target": "nsis" },
+    "mac": { "target": "dmg" },
+    "linux": { "target": "AppImage" }
+  }
+}
