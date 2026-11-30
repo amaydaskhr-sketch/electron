@@ -1,2 +1,5 @@
 node_modules
 dist
+relay.json
+worker/.wrangler
+worker/.dev.vars

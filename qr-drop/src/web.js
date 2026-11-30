@@ -13,6 +13,7 @@ const { execFile } = require('child_process');
 const QRCode = require('qrcode');
 const { createServer } = require('./server');
 const { startTunnel } = require('./tunnel');
+const { startRelay, loadConfig } = require('./relay');
 
 const RENDERER = path.join(__dirname, 'renderer');
 const PDFJS = path.join(__dirname, '..', 'node_modules', 'pdfjs-dist', 'build');
@@ -25,7 +26,7 @@ const STATIC = {
   '/node_modules/pdfjs-dist/build/pdf.worker.min.js': [path.join(PDFJS, 'pdf.worker.min.js'), 'text/javascript; charset=utf-8'],
 };
 
-async function startWeb({ dataDir = process.env.QRDROP_DATA || path.join(os.homedir(), 'QR-Drop-Received'), adminPort = +(process.env.ADMIN_PORT || 3000), cloudflared } = {}) {
+async function startWeb({ relay = loadConfig(process.env, path.join(__dirname, '..', 'relay.json')), dataDir = process.env.QRDROP_DATA || path.join(os.homedir(), 'QR-Drop-Received'), adminPort = +(process.env.ADMIN_PORT || 3000), cloudflared } = {}) {
   fs.mkdirSync(dataDir, { recursive: true });
   const indexFile = path.join(dataDir, 'index.json');
   const readIndex = () => { try { return JSON.parse(fs.readFileSync(indexFile, 'utf8')); } catch (_) { return []; } };
@@ -37,7 +38,7 @@ async function startWeb({ dataDir = process.env.QRDROP_DATA || path.join(os.home
 
   const upload = createServer({
     dir: dataDir,
-    onFile: (rec) => { const l = readIndex(); l.unshift({ ...rec, path: path.basename(rec.path) }); writeIndex(l); emit('file', pub(rec)); },
+    onFile: (rec) => onNewFile(rec),
   });
   const up = await upload.start(+(process.env.UPLOAD_PORT || 0));
   let lanUrl = up.url; let tunnel = null; let info;
@@ -47,16 +48,22 @@ async function startWeb({ dataDir = process.env.QRDROP_DATA || path.join(os.home
     emit('info', info); return info;
   };
   const rotateLan = () => { upload.rotate(); const u = new URL(lanUrl); lanUrl = `${u.protocol}//${u.host}/u/${upload.token}`; };
-  const goOffline = async (extra) => { if (tunnel) { const t = tunnel; tunnel = null; t.stop(); } rotateLan(); return setInfo(lanUrl, false, extra); };
+  const goOffline = async (extra) => { if (relay) return info; if (tunnel) { const t = tunnel; tunnel = null; t.stop(); } rotateLan(); return setInfo(lanUrl, false, extra); };
   const goOnline = async () => {
-    if (tunnel) return info;
+    if (relay || tunnel) return info;
     rotateLan();
     try {
       const t = await startTunnel(up.port, { bin: cloudflared, onExit: () => { if (tunnel === t) goOffline({ error: 'The tunnel closed unexpectedly. Online mode is off.' }).catch(() => {}); } });
       tunnel = t; return await setInfo(`${t.url}/u/${upload.token}`, true, { lan: lanUrl });
     } catch (e) { await setInfo(lanUrl, false); return { ...info, error: e.code === 'ENOTFOUND' ? 'not-installed' : e.message }; }
   };
-  await setInfo(lanUrl, false);
+  let relayClient = null; let relayUrl = null; let relayStatus = 'connecting';
+  const onNewFile = (rec) => { const l = readIndex(); l.unshift({ ...rec, path: path.basename(rec.path) }); writeIndex(l); emit('file', pub(rec)); };
+  if (relay) {
+    relayUrl = `${relay.url}/u/${relay.key}`;
+    await setInfo(relayUrl, false, { relay: true, relayStatus });
+    relayClient = startRelay({ ...relay, dir: dataDir, onFile: onNewFile, onStatus: (st) => { relayStatus = st; setInfo(relayUrl, false, { relay: true, relayStatus: st }).catch(() => {}); } });
+  } else await setInfo(lanUrl, false);
 
   const prints = new Map();
   const findRec = (id) => readIndex().find((r) => r.id === String(id));
@@ -118,7 +125,7 @@ async function startWeb({ dataDir = process.env.QRDROP_DATA || path.join(os.home
 
   return {
     receiverUrl, get info() { return info; }, goOnline, goOffline, dataDir,
-    stop: async () => { if (tunnel) tunnel.stop(); for (const c of clients) c.end(); admin.close(); if (admin.closeAllConnections) admin.closeAllConnections(); await upload.stop(); },
+    stop: async () => { if (tunnel) tunnel.stop(); if (relayClient) relayClient.stop(); for (const c of clients) c.end(); admin.close(); if (admin.closeAllConnections) admin.closeAllConnections(); await upload.stop(); },
   };
 }
 
@@ -137,7 +144,7 @@ if (require.main === module) {
   startWeb().then((s) => {
     console.log('\n  QR Drop is running\n');
     console.log('  Receiver (open on this PC):  ' + s.receiverUrl);
-    console.log('  Phone upload link (in QR):   ' + s.info.url);
+    console.log('  Phone upload link (in QR):   ' + s.info.url + (s.info.relay ? '   [cloud relay, works even when this PC is off]' : ''));
     console.log('  Files are saved in:          ' + s.dataDir + '\n');
     console.log('  Press Ctrl+C to stop.\n');
     if (!process.env.NO_OPEN) {

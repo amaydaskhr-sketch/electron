@@ -5,18 +5,11 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const Busboy = require('busboy');
+const { detectType, safeLabel } = require('./magic');
+const { uploadPage } = require('./upload-page');
 
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const MAX_FILES = 20;
-
-function detectType(buf) {
-  if (buf.length < 12) return null;
-  if (buf.slice(0, 5).toString('latin1') === '%PDF-') return { ext: '.pdf', mime: 'application/pdf' };
-  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return { ext: '.jpg', mime: 'image/jpeg' };
-  if (buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return { ext: '.png', mime: 'image/png' };
-  if (buf.slice(0, 4).toString('latin1') === 'RIFF' && buf.slice(8, 12).toString('latin1') === 'WEBP') return { ext: '.webp', mime: 'image/webp' };
-  return null;
-}
 
 function lanAddress() {
   const candidates = [];
@@ -42,51 +35,6 @@ function isPrivate(addr) {
     /^172\.(1[6-9]|2\d|3[01])\./.test(a) || a.startsWith('169.254.') || /^f[cd]/i.test(a) || /^fe80:/i.test(a);
 }
 
-function safeLabel(name) {
-  return String(name || 'file').replace(/[\u0000-\u001f<>:"/\\|?*]+/g, '_').slice(0, 80);
-}
-
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-function uploadPage(title) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex"><title>${esc(title)}</title>
-<style>
-:root{--bg:#0f1226;--card:#1a1e3c;--ink:#f3f4ff;--mut:#9aa0cf;--acc:#6c8cff;--ok:#38d39f;--err:#ff6b81}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(1200px 600px at 50% -10%,#2a3070,var(--bg));color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;justify-content:center;padding:max(20px,env(safe-area-inset-top)) 16px 32px}
-main{width:100%;max-width:460px}h1{font-size:24px;margin:18px 0 4px}p{color:var(--mut);margin:0 0 18px}
-.card{background:var(--card);border-radius:20px;padding:18px;box-shadow:0 10px 40px #0006}
-.drop{display:flex;flex-direction:column;align-items:center;gap:6px;border:2px dashed #4a52a0;border-radius:16px;padding:28px 12px;text-align:center;cursor:pointer}
-.drop b{font-size:18px}.drop span{color:var(--mut);font-size:14px}
-input[type=file]{display:none}
-.row{display:flex;gap:10px;margin-top:12px}
-button,.btn{flex:1;border:0;border-radius:14px;padding:14px;font:600 16px inherit;font-family:inherit;color:#fff;background:var(--acc);text-align:center;cursor:pointer}
-.btn.alt{background:#2b3170}button:disabled{opacity:.5}
-ul{list-style:none;margin:14px 0 0;padding:0}li{background:#12163a;border-radius:12px;padding:8px 12px;margin-bottom:8px;font-size:14px;display:flex;align-items:center;gap:10px}li img{width:40px;height:40px;object-fit:cover;border-radius:8px}li span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bar{height:6px;background:#12163a;border-radius:6px;overflow:hidden;margin-top:14px;display:none}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
-#msg{margin-top:14px;font-weight:600;text-align:center}.ok{color:var(--ok)}.err{color:var(--err)}
-</style></head><body><main>
-<h1>Send to PC</h1><p>Choose PDFs or photos. They go straight to the computer you scanned — nowhere else.</p>
-<div class="card">
-<label class="drop" for="f"><b>Tap to choose files</b><span>PDF, JPG, PNG, WebP · up to 50 MB each</span></label>
-<input id="f" type="file" multiple accept="application/pdf,image/*">
-<input id="c" type="file" accept="image/*" capture="environment">
-<div class="row"><label class="btn alt" for="c">📷 Camera</label><button id="s" disabled>Send</button></div>
-<ul id="l"></ul><div class="bar" id="b"><i></i></div><div id="msg"></div>
-</div>
-<script>
-const files=[];const $=i=>document.getElementById(i);
-function add(list){for(const f of list){if(files.length<${MAX_FILES})files.push(f)}render()}
-function render(){const l=$('l');l.textContent='';files.forEach(f=>{const li=document.createElement('li');if(f.type.startsWith('image/')){const im=document.createElement('img');im.src=URL.createObjectURL(f);li.append(im)}const a=document.createElement('span');a.textContent=f.name;const b=document.createElement('span');b.textContent=f.size>=1048576?(f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(f.size/1024))+' KB';li.append(a,b);l.append(li)});$('s').disabled=!files.length;$('s').textContent=files.length?'Send '+files.length+' file'+(files.length>1?'s':''):'Send'}
-$('f').onchange=e=>{add(e.target.files);e.target.value=''};$('c').onchange=e=>{add(e.target.files);e.target.value=''};
-$('s').onclick=()=>{const fd=new FormData();files.forEach(f=>fd.append('file',f,f.name));const x=new XMLHttpRequest();x.open('POST',location.pathname.replace(/\\/$/,'')+'/upload');
-const bar=$('b'),m=$('msg');bar.style.display='block';m.textContent='';$('s').disabled=true;
-x.upload.onprogress=e=>{if(e.lengthComputable)bar.firstChild.style.width=(e.loaded/e.total*100)+'%'};
-x.onload=()=>{let r={};try{r=JSON.parse(x.responseText)}catch(_){}if(x.status===200){m.className='ok';m.textContent='✓ Sent '+r.saved+' file(s) to the PC';files.length=0;render()}else{m.className='err';m.textContent=r.error||'Upload failed';$('s').disabled=false}};
-x.onerror=()=>{m.className='err';m.textContent='Cannot reach the PC. Same Wi-Fi?';$('s').disabled=false};x.send(fd)};
-</script></main></body></html>`;
-}
 
 /**
  * @param {{dir:string, onFile:(info:object)=>void, appName?:string}} opts
@@ -94,7 +42,7 @@ x.onerror=()=>{m.className='err';m.textContent='Cannot reach the PC. Same Wi-Fi?
 function createServer({ dir, onFile, appName = 'QR Drop', maxStoreBytes = 2 * 1024 * 1024 * 1024 }) {
   let token = crypto.randomBytes(16).toString('hex');
   fs.mkdirSync(dir, { recursive: true });
-  const page = uploadPage(appName);
+  const page = uploadPage(appName, { maxFiles: MAX_FILES, maxMb: MAX_FILE_BYTES / 1048576, blurb: 'Choose PDFs or photos. They go straight to the computer you scanned — nowhere else.', netError: 'Cannot reach the PC. Same Wi-Fi?' });
   const hits = new Map(); // ip -> { n, reset }
   const limited = (key, max) => {
     const now = Date.now(); let h = hits.get(key);
@@ -181,4 +129,14 @@ function createServer({ dir, onFile, appName = 'QR Drop', maxStoreBytes = 2 * 10
   };
 }
 
-module.exports = { createServer, detectType, lanAddress, isPrivate };
+/** Save an in-memory file (used by the relay client). Returns the record, or null if the content is not an allowed type. */
+function storeBuffer(dir, buf, name) {
+  const t = detectType(buf.subarray(0, 16)); if (!t) return null;
+  fs.mkdirSync(dir, { recursive: true });
+  const id = `${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+  const final = path.join(dir, id + t.ext);
+  fs.writeFileSync(final, buf);
+  return { id, path: final, name: safeLabel(name), mime: t.mime, size: buf.length, receivedAt: Date.now() };
+}
+
+module.exports = { createServer, detectType, lanAddress, isPrivate, storeBuffer };

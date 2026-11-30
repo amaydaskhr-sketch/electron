@@ -1,0 +1,14 @@
+{
+  "name": "qr-drop-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloudflare Worker relay for QR Drop: fixed upload link that works even when your PC is off.",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "setup": "node deploy.js",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

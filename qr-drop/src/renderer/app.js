@@ -398,6 +398,11 @@ function showInfo(info) {
   $('online').checked = !!info.online; $('online').disabled = false;
   document.querySelector('.qrcard').classList.toggle('on', !!info.online); document.querySelector('.url').classList.toggle('on', !!info.online);
   $('onlineState').textContent = info.online ? 'On · anyone with this QR can send files, from any network. Turn off when done.' : 'Off · works on the same Wi‑Fi only.';
+  document.querySelector('.online').hidden = !!info.relay;
+  if (info.relay) {
+    const st = { connected: '☁ Relay connected. Files arrive instantly.', connecting: '☁ Connecting to relay…', reconnecting: '☁ Relay offline, retrying…', 'bad-token': '☁ Relay rejected the token. Re-run setup.', error: '☁ Relay error' }[info.relayStatus] || '';
+    $('hintNet').textContent = 'Works from any network, even when this PC is off. ' + st;
+  } else
   $('hintNet').textContent = info.online ? 'Works from any network (Wi‑Fi or mobile data).' : 'Phone and PC must be on the same Wi‑Fi.';
   $('onlineHelp').hidden = true;
   if (info.error && info.error !== 'not-installed') toast(info.error);
