@@ -63,8 +63,7 @@ input[type=file]{display:none}
 .row{display:flex;gap:10px;margin-top:12px}
 button,.btn{flex:1;border:0;border-radius:14px;padding:14px;font:600 16px inherit;font-family:inherit;color:#fff;background:var(--acc);text-align:center;cursor:pointer}
 .btn.alt{background:#2b3170}button:disabled{opacity:.5}
-ul{list-style:none;margin:14px 0 0;padding:0}li{background:#12163a;border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:14px;display:flex;justify-content:space-between;gap:8px}
-li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ul{list-style:none;margin:14px 0 0;padding:0}li{background:#12163a;border-radius:12px;padding:8px 12px;margin-bottom:8px;font-size:14px;display:flex;align-items:center;gap:10px}li img{width:40px;height:40px;object-fit:cover;border-radius:8px}li span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar{height:6px;background:#12163a;border-radius:6px;overflow:hidden;margin-top:14px;display:none}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 #msg{margin-top:14px;font-weight:600;text-align:center}.ok{color:var(--ok)}.err{color:var(--err)}
 </style></head><body><main>
@@ -79,7 +78,7 @@ li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 <script>
 const files=[];const $=i=>document.getElementById(i);
 function add(list){for(const f of list){if(files.length<${MAX_FILES})files.push(f)}render()}
-function render(){const l=$('l');l.textContent='';files.forEach(f=>{const li=document.createElement('li');const a=document.createElement('span');a.textContent=f.name;const b=document.createElement('span');b.textContent=(f.size/1048576).toFixed(1)+' MB';li.append(a,b);l.append(li)});$('s').disabled=!files.length;$('s').textContent=files.length?'Send '+files.length+' file'+(files.length>1?'s':''):'Send'}
+function render(){const l=$('l');l.textContent='';files.forEach(f=>{const li=document.createElement('li');if(f.type.startsWith('image/')){const im=document.createElement('img');im.src=URL.createObjectURL(f);li.append(im)}const a=document.createElement('span');a.textContent=f.name;const b=document.createElement('span');b.textContent=f.size>=1048576?(f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(f.size/1024))+' KB';li.append(a,b);l.append(li)});$('s').disabled=!files.length;$('s').textContent=files.length?'Send '+files.length+' file'+(files.length>1?'s':''):'Send'}
 $('f').onchange=e=>{add(e.target.files);e.target.value=''};$('c').onchange=e=>{add(e.target.files);e.target.value=''};
 $('s').onclick=()=>{const fd=new FormData();files.forEach(f=>fd.append('file',f,f.name));const x=new XMLHttpRequest();x.open('POST',location.pathname.replace(/\\/$/,'')+'/upload');
 const bar=$('b'),m=$('msg');bar.style.display='block';m.textContent='';$('s').disabled=true;
@@ -108,7 +107,7 @@ function createServer({ dir, onFile, appName = 'QR Drop', maxStoreBytes = 2 * 10
   const server = http.createServer((req, res) => {
     const send = (code, body, type = 'text/plain; charset=utf-8') => {
       res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
-        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:",
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data: blob:",
         'Referrer-Policy': 'no-referrer' });
       res.end(body);
     };
@@ -178,7 +177,7 @@ function createServer({ dir, onFile, appName = 'QR Drop', maxStoreBytes = 2 * 10
       const url = `http://${lanAddress()}:${p}/u/${token}`;
       return { port: p, url };
     },
-    stop: () => new Promise((ok) => server.close(ok)),
+    stop: () => new Promise((ok) => { server.close(ok); if (server.closeAllConnections) server.closeAllConnections(); }),
   };
 }
 

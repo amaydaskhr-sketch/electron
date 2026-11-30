@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self'; connect-src 'self' blob: data:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>QR Drop</title>
 <link rel="stylesheet" href="style.css">
@@ -114,6 +114,7 @@
 
 <div id="toast" hidden></div>
 <script src="../../node_modules/pdfjs-dist/build/pdf.min.js"></script>
+<script src="web-shim.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

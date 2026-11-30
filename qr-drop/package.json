@@ -5,8 +5,9 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/server.test.js && node test/tunnel.test.js",
-    "dist": "electron-builder"
+    "test": "node test/server.test.js && node test/tunnel.test.js && node test/web.test.js",
+    "dist": "electron-builder",
+    "web": "node src/web.js"
   },
   "license": "MIT",
   "dependencies": {
@@ -21,9 +22,19 @@
   "build": {
     "appId": "com.qrdrop.app",
     "productName": "QR Drop",
-    "files": ["src/**/*", "node_modules/pdfjs-dist/build/**/*", "package.json"],
-    "win": { "target": "nsis" },
-    "mac": { "target": "dmg" },
-    "linux": { "target": "AppImage" }
+    "files": [
+      "src/**/*",
+      "node_modules/pdfjs-dist/build/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg"
+    },
+    "linux": {
+      "target": "AppImage"
+    }
   }
 }

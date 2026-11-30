@@ -2,7 +2,17 @@
 
 Desktop app (Electron). Shows a QR code; anyone on the same Wi‑Fi scans it, picks PDFs/photos (or takes a photo) and they land on your PC instantly, ready to edit and print.
 
-## Run
+## Browser edition (no Electron needed) — easiest
+```bash
+npm install
+npm run web          # or double-click start-web.bat (Windows) / start-web.sh (Mac/Linux)
+```
+- Opens the **receiver** on your PC at `http://localhost:3000` (QR code, live inbox, editor, passport, print). New photos appear instantly with a beep; no refresh.
+- The QR opens the **upload website** on the phone (phone camera / Google Lens both work). Same Wi‑Fi by default; tick **Online mode** for any network (needs `cloudflared`, see below).
+- The receiver listens on `localhost` only and is never exposed, even in Online mode. Only the upload page is public.
+- Files are saved in `~/QR-Drop-Received` (override with `QRDROP_DATA`). Env: `ADMIN_PORT`, `UPLOAD_PORT`, `NO_OPEN=1`.
+
+## Run (desktop app)
 ```bash
 npm install
 npm start          # launch the app
